@@ -38,8 +38,7 @@ export default async function handler(req, res) {
       transaction_amount: precio,
       currency_id: "ARS"
     },
-    back_url: `${baseUrl}/gracias`,
-    status: "pending"
+    back_url: `${baseUrl}/gracias`
   };
 
   try {
@@ -56,7 +55,11 @@ export default async function handler(req, res) {
 
     if (!response.ok) {
       console.error("Error de MP:", data);
-      return res.status(response.status).json({ error: 'Error al crear suscripción en Mercado Pago', details: data });
+      const mpErrorMessage = data.message || (data.cause && data.cause[0] ? data.cause[0].description : JSON.stringify(data));
+      return res.status(response.status).json({ 
+        error: `Detalle MP: ${mpErrorMessage}`, 
+        details: data 
+      });
     }
 
     return res.status(200).json({ init_point: data.init_point });
