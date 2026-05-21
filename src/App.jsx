@@ -1,32 +1,50 @@
-import React, { useState, useEffect } from 'react';
-import './index.css'; // Asegurando que tome los estilos principales
+import React, { useState } from 'react';
+import './index.css';
 
 function App() {
-  const [mpLinks, setMpLinks] = useState({
-    cachorro: "#",
-    fan: "#",
-    premium: "#"
-  });
-  const [selectedPlan, setSelectedPlan] = useState(null);
+  const [email, setEmail] = useState("");
+  const [loadingPlan, setLoadingPlan] = useState(null);
+  const [error, setError] = useState(null);
   const [openFaq, setOpenFaq] = useState(null);
 
-  useEffect(() => {
-    fetch('/api/plans')
-      .then(res => res.json())
-      .then(data => {
-        setMpLinks({
-          cachorro: data.cachorro || "#",
-          fan: data.adulto || data.fan || "#", // fallback for old setup
-          premium: data.premium || "#"
-        });
-      })
-      .catch(err => console.error("Error fetching plans:", err));
-  }, []);
+  const handleSubscribeClick = async (e, planId) => {
+    e.preventDefault();
+    
+    if (!email) {
+      setError("Por favor, ingresá tu email antes de suscribirte.");
+      return;
+    }
+    
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      setError("Por favor, ingresá un email válido.");
+      return;
+    }
+    
+    setError(null);
+    setLoadingPlan(planId);
 
-  const handleSubscribeClick = (e, link, planName) => {
-    if (link === "#") {
-      e.preventDefault();
-      setSelectedPlan(planName);
+    try {
+      const response = await fetch('/api/crear-suscripcion', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ email, plan: planId })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Ocurrió un error al procesar el pago");
+      }
+
+      // Redirigir a Mercado Pago
+      window.location.href = data.init_point;
+    } catch (err) {
+      console.error(err);
+      setError(err.message);
+      setLoadingPlan(null);
     }
   };
 
@@ -34,38 +52,10 @@ function App() {
     setOpenFaq(openFaq === index ? null : index);
   };
 
-  if (selectedPlan) {
-    return (
-      <div style={{ padding: '80px 20px', textAlign: 'center', minHeight: '100vh', backgroundColor: '#fff5f2' }}>
-        <div style={{ maxWidth: '600px', margin: '0 auto', background: 'white', padding: '40px', borderRadius: '24px', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}>
-          <img src="https://perrito-feliz-caja.lovable.app/assets/petflix-logo-C6ZaoWld.png" alt="Petflix Logo" style={{ height: '60px', marginBottom: '20px' }} />
-          <h1 style={{ color: '#f76c31', marginBottom: '20px' }}>Checkout Seguro con Mercado Pago</h1>
-          <p style={{ fontSize: '1.2rem', marginBottom: '20px' }}>
-            Estás a un paso de suscribirte al <strong>{selectedPlan}</strong>.
-          </p>
-          <div className="mp-info-box" style={{ background: '#f0fdf4', padding: '20px', borderRadius: '12px', marginBottom: '30px', border: '1px solid #bbf7d0' }}>
-            <p style={{ color: '#166534', fontWeight: 'bold', marginBottom: '10px' }}>🔒 Tu pago está protegido</p>
-            <p style={{ color: '#15803d', fontSize: '0.9rem' }}>Aceptamos todas las tarjetas de crédito, débito y dinero en cuenta de Mercado Pago. La suscripción se debitará automáticamente cada mes.</p>
-          </div>
-          <p style={{ color: '#666', marginBottom: '40px', fontSize: '0.9rem' }}>
-            (Modo prueba: Cuando el Access Token esté configurado en el backend, serás redirigido a la pasarela real).
-          </p>
-          <button 
-            className="btn btn-primary" 
-            onClick={() => setSelectedPlan(null)}
-            style={{ width: '100%' }}
-          >
-            Volver a la página principal
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   const faqs = [
     { q: "¿Qué trae la caja?", a: "Cada mes seleccionamos entre 4 y 6 productos diferentes: snacks naturales y saludables, juguetes interactivos o de mordida, y alguna sorpresa extra. ¡Nunca repetimos la misma caja!" },
-    { q: "¿Puedo elegir el tamaño de mi perro?", a: "¡Sí! Al suscribirte te pedimos que nos cuentes el tamaño de tu perro para adaptar los juguetes y las porciones de los snacks." },
-    { q: "¿Los snacks son aptos para todos los perros?", a: "Trabajamos con snacks de primera calidad, sin conservantes artificiales. Si tu perro tiene alergias, avisanos al momento de suscribirte y lo tendremos en cuenta." },
+    { q: "¿Puedo elegir el tamaño de mi perro?", a: "¡Sí! Al suscribirte nos comunicaremos con vos para adaptar los juguetes y las porciones de los snacks." },
+    { q: "¿Los snacks son aptos para todos los perros?", a: "Trabajamos con snacks de primera calidad, sin conservantes artificiales. Si tu perro tiene alergias, avisanos luego de suscribirte." },
     { q: "¿Puedo pausar o cancelar la suscripción?", a: "Totalmente. Podés cancelar o pausar tu suscripción mensual en cualquier momento, sin letras chicas ni compromisos a largo plazo." },
     { q: "¿Cuándo llega la caja?", a: "Despachamos las cajas entre el 10 y el 15 de cada mes. Te avisamos por mail cuando tu caja Petflix esté en camino." },
     { q: "¿Cómo pago con Mercado Pago?", a: "La suscripción se debita automáticamente cada mes a través de Mercado Pago. Podés usar tu tarjeta de crédito, débito o dinero en cuenta con total seguridad." },
@@ -128,8 +118,8 @@ function App() {
             </div>
             <div className="step-card">
               <div className="step-number">2</div>
-              <h3>Nos contás de él</h3>
-              <p>Completás su perfil: tamaño, edad y alergias, para que la caja sea perfecta para él.</p>
+              <h3>Dejás tu correo</h3>
+              <p>Te enviamos un mensaje para conocer su tamaño, edad y alergias, y hacer su caja perfecta.</p>
             </div>
             <div className="step-card">
               <div className="step-number">3</div>
@@ -178,50 +168,67 @@ function App() {
       <section id="planes" className="section plans">
         <div className="container">
           <h2 className="section-title">Elegí la mejor caja para tu mejor amigo</h2>
-          <p className="text-center" style={{ marginBottom: '40px', color: '#666', fontSize: '1.1rem' }}>Suscripción mensual recurrente. Pagá seguro y fácil con tu cuenta o tarjeta a través de Mercado Pago.</p>
-          <div className="plans-grid">
+          <p className="text-center" style={{ marginBottom: '30px', color: '#666', fontSize: '1.1rem' }}>Suscripción mensual recurrente. Pagá seguro y fácil con tu cuenta o tarjeta a través de Mercado Pago.</p>
+          
+          <div style={{ maxWidth: '500px', margin: '0 auto 50px', background: 'white', padding: '30px', borderRadius: '16px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', border: '1px solid #eee' }}>
+            <label style={{ display: 'block', marginBottom: '10px', fontWeight: 'bold', color: '#333' }}>
+              📧 Tu Email (para gestionar la suscripción)
+            </label>
+            <input 
+              type="email" 
+              value={email}
+              onChange={(e) => { setEmail(e.target.value); setError(null); }}
+              placeholder="hola@ejemplo.com"
+              style={{ width: '100%', padding: '14px 16px', borderRadius: '8px', border: error ? '1px solid red' : '1px solid #ccc', fontSize: '1rem', outline: 'none' }}
+            />
+            {error && <p style={{ color: '#e53e3e', marginTop: '10px', fontSize: '0.9rem', fontWeight: '500' }}>⚠️ {error}</p>}
+          </div>
+
+          <div className="plans-grid" style={{ maxWidth: '900px', margin: '0 auto' }}>
             
             <div className="plan-card">
-              <h3 className="plan-title">Plan Cachorro / Básico</h3>
+              <h3 className="plan-title">Plan Básico</h3>
               <p className="plan-subtitle">Ideal para empezar la aventura.</p>
-              <div className="plan-price">$18.000 <span>/mes</span></div>
+              <div className="plan-price">$10.000 <span>/mes</span></div>
               <ul className="plan-features">
                 <li>3-4 productos por caja</li>
                 <li>Snacks saludables básicos</li>
                 <li>1 Juguete divertido</li>
                 <li>Envío estándar</li>
               </ul>
-              <a href={mpLinks.cachorro} onClick={(e) => handleSubscribeClick(e, mpLinks.cachorro, "Plan Cachorro")} className="btn btn-primary plan-btn">Suscribirme con Mercado Pago</a>
+              <button 
+                onClick={(e) => handleSubscribeClick(e, 'basico')} 
+                className="btn btn-primary plan-btn"
+                disabled={loadingPlan !== null}
+                style={{ opacity: loadingPlan === 'basico' ? 0.7 : 1 }}
+              >
+                {loadingPlan === 'basico' ? 'Redirigiendo...' : 'Suscribirme con Mercado Pago'}
+              </button>
             </div>
 
             <div className="plan-card premium">
               <div className="plan-badge">El más vendido</div>
-              <h3 className="plan-title">Plan Fan / Intermedio</h3>
-              <p className="plan-subtitle">Para perros que merecen todo.</p>
-              <div className="plan-price">$25.000 <span>/mes</span></div>
-              <ul className="plan-features">
-                <li>4-5 productos por caja</li>
-                <li>Snacks premium y funcionales</li>
-                <li>2 Juguetes (uno interactivo)</li>
-                <li>Accesorio sorpresa</li>
-              </ul>
-              <a href={mpLinks.fan} onClick={(e) => handleSubscribeClick(e, mpLinks.fan, "Plan Fan")} className="btn btn-primary plan-btn">Suscribirme con Mercado Pago</a>
-            </div>
-
-            <div className="plan-card">
-              <h3 className="plan-title">Plan Premium / Full</h3>
+              <h3 className="plan-title">Plan Premium</h3>
               <p className="plan-subtitle">La experiencia definitiva.</p>
-              <div className="plan-price">$35.000 <span>/mes</span></div>
+              <div className="plan-price">$18.000 <span>/mes</span></div>
               <ul className="plan-features">
                 <li>6+ productos por caja</li>
                 <li>Snacks gourmet alta calidad</li>
                 <li>Juguetes ultra resistentes</li>
                 <li>Regalos para el perro y para el dueño</li>
               </ul>
-              <a href={mpLinks.premium} onClick={(e) => handleSubscribeClick(e, mpLinks.premium, "Plan Premium")} className="btn btn-primary plan-btn">Suscribirme con Mercado Pago</a>
+              <button 
+                onClick={(e) => handleSubscribeClick(e, 'premium')} 
+                className="btn btn-primary plan-btn"
+                disabled={loadingPlan !== null}
+                style={{ opacity: loadingPlan === 'premium' ? 0.7 : 1 }}
+              >
+                {loadingPlan === 'premium' ? 'Redirigiendo...' : 'Suscribirme con Mercado Pago'}
+              </button>
             </div>
 
           </div>
+          
           <div className="mercadopago-info text-center" style={{ marginTop: '40px' }}>
             <img src="https://logospng.org/download/mercado-pago/logo-mercado-pago-icono-1024.png" alt="Mercado Pago" style={{ height: '40px', margin: '0 auto 15px', display: 'block' }} />
             <p style={{ color: '#666', fontWeight: '500' }}>Pago seguro mensual. Aceptamos tarjetas de crédito, débito y dinero en cuenta.</p>
@@ -261,7 +268,7 @@ function App() {
             </div>
             <div className="testimonial-card">
               <div className="stars">⭐⭐⭐⭐⭐</div>
-              <p>"Muy buenos los juguetes del Plan Fan. Luna es de romper todo rápido y el juguete de soga de este mes le duró un montón. El envío llegó perfecto."</p>
+              <p>"Muy buenos los juguetes del Plan Premium. Luna es de romper todo rápido y el juguete de soga de este mes le duró un montón. El envío llegó perfecto."</p>
               <h4>Flor y Luna</h4>
               <span>Zona Sur, Lomas de Zamora</span>
             </div>
